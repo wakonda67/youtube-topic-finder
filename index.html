@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="ko" class="dark">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>유튜브 소재 발굴기 (Enhanced)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Axios -->
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <!-- Marked.js -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Pretendard:wght@300;400;500;600;700&display=swap');
+
+        body {
+            font-family: 'Pretendard', sans-serif;
+        }
+
+        .scrollbar-hide::-webkit-scrollbar {
+            display: none;
+        }
+
+        .scrollbar-hide {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #2d2d2d;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #4b5563;
+            border-radius: 3px;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #6b7280;
+        }
+
+        .spinner {
+            border: 4px solid rgba(255, 255, 255, 0.1);
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            border-left-color: #3b82f6;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        /* Typography */
+        .prose h1,
+        .prose h2,
+        .prose h3 {
+            color: #f3f4f6;
+            font-weight: 700;
+            margin-top: 1.5em;
+            margin-bottom: 0.8em;
+        }
+
+        .prose p {
+            margin-bottom: 1em;
+            line-height: 1.7;
+            color: #d1d5db;
+        }
+
+        .prose strong {
+            color: #60a5fa;
+            font-weight: 600;
+        }
+
+        .prose ul,
+        .prose ol {
+            padding-left: 1.5em;
+            margin-bottom: 1em;
+            list-style-type: disc;
+            color: #d1d5db;
+        }
+
+        .prose blockquote {
+            border-left: 4px solid #4b5563;
+            padding-left: 1em;
+            color: #9ca3af;
+            font-style: italic;
+        }
+    </style>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        dark: {
+                            950: '#0a0a0a',
+                            900: '#121212',
+                            800: '#1e1e1e',
+                            750: '#252525',
+                            700: '#2d2d2d',
+                            600: '#3d3d3d'
+                        },
+                        brand: {
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            glow: '#60a5fa'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+
+<body class="bg-dark-950 text-gray-200 min-h-screen flex flex-col items-center p-6">
+
+    <div class="w-full max-w-7xl">
+        <!-- Header -->
+        <header class="mb-10 text-center relative">
+            <h1
+                class="text-5xl font-extrabold bg-gradient-to-r from-blue-400 via-purple-400 to-red-400 text-transparent bg-clip-text mb-3 tracking-tight">
+                유튜브 소재 발굴기 <span
+                    class="text-sm font-medium text-gray-500 bg-dark-800 px-2 py-1 rounded ml-2 align-middle border border-dark-700">PRO</span>
+            </h1>
+            <p class="text-gray-400 text-lg">데이터 기반 떡상 영상 분석 & AI 대본 자동 생성</p>
+        </header>
+
+        <!-- Configuration & Filters -->
+        <div class="bg-dark-900 p-6 rounded-2xl shadow-xl mb-8 border border-dark-700 backdrop-blur-sm bg-opacity-95">
+            <div class="flex flex-col lg:flex-row gap-6 items-end lg:items-center">
+
+                <!-- Search Input -->
+                <div class="flex-1 w-full">
+                    <label class="block text-xs font-bold text-gray-500 mb-2 uppercase tracking-wider">검색 키워드</label>
+                    <div class="relative">
+                        <input type="text" id="keyword" placeholder="주제 입력 (예: 재테크, 캠핑, 요리)..."
+                            class="w-full bg-dark-800 text-white px-5 py-4 rounded-xl border border-dark-700 focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-all placeholder-gray-600 text-lg pl-12"
+                            onkeydown="if(event.key === 'Enter') handleSearch()">
+                        <div class="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-500">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Filters -->
+                <div class="flex flex-wrap gap-4 w-full lg:w-auto">
+                    <!-- Duration Filter -->
+                    <div class="flex-1 min-w-[140px]">
+                        <label class="block text-xs font-bold text-gray-500 mb-2 uppercase tracking-wider">영상 길이</label>
+                        <select id="duration-filter"
+                            class="w-full bg-dark-800 text-gray-300 px-4 py-4 rounded-xl border border-dark-700 focus:outline-none focus:border-brand-500 appearance-none cursor-pointer hover:bg-dark-750 transition-colors">
+                            <option value="all">전체 (All)</option>
+                            <option value="shorts">숏폼 (3분 미만)</option>
+                            <option value="long">롱폼 (3분 이상)</option>
+                        </select>
+                    </div>
+
+                    <!-- Viral Threshold -->
+                    <div class="flex-1 min-w-[140px]">
+                        <label class="block text-xs font-bold text-gray-500 mb-2 uppercase tracking-wider">최소
+                            성과도(%)</label>
+                        <select id="threshold-filter"
+                            class="w-full bg-dark-800 text-gray-300 px-4 py-4 rounded-xl border border-dark-700 focus:outline-none focus:border-brand-500 appearance-none cursor-pointer hover:bg-dark-750 transition-colors">
+                            <option value="100">100% 이상</option>
+                            <option value="200" selected>200% 이상 (권장)</option>
+                            <option value="300">300% 이상 (떡상)</option>
+                            <option value="500">500% 이상 (초대박)</option>
+                            <option value="1000">1000% 이상 (전설)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Search Button -->
+                <button onclick="handleSearch()"
+                    class="w-full lg:w-auto bg-gradient-to-br from-brand-600 to-indigo-700 hover:from-brand-500 hover:to-indigo-600 text-white font-bold px-10 py-4 rounded-xl transition-all transform active:scale-95 shadow-lg shadow-brand-900/40 flex items-center justify-center gap-2 h-full">
+                    <span>분석 시작</span>
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M13 5l7 7-7 7M5 5l7 7-7 7"></path>
+                    </svg>
+                </button>
+            </div>
+
+            <div id="stats-bar" class="mt-6 flex gap-6 text-sm text-gray-400 hidden border-t border-dark-800 pt-4">
+                <span>검색 결과: <strong id="result-count" class="text-white">0</strong>건</span>
+                <span>평균 성과도: <strong id="avg-performance" class="text-brand-glow">0%</strong></span>
+            </div>
+        </div>
+
+        <!-- Loading State -->
+        <div id="loading" class="hidden flex flex-col items-center justify-center py-20">
+            <div class="spinner mb-6"></div>
+            <p class="text-gray-400 text-lg animate-pulse font-medium">유튜브 데이터를 분석하고 있습니다...</p>
+            <p class="text-gray-600 text-sm mt-2">API 속도에 따라 최대 10초까지 소요될 수 있습니다.</p>
+        </div>
+
+        <!-- Result Grid -->
+        <div id="result-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 pb-20">
+            <!-- Cards injected here -->
+        </div>
+    </div>
+
+    <!-- AI Analysis Modal -->
+    <div id="ai-modal"
+        class="fixed inset-0 bg-black/90 backdrop-blur-md hidden z-50 flex items-center justify-center p-4">
+        <div
+            class="bg-dark-900 w-full max-w-5xl h-[85vh] rounded-2xl shadow-2xl border border-dark-700 flex flex-col overflow-hidden relative animate-fade-in-up">
+
+            <!-- Modal Header -->
+            <div class="p-6 border-b border-dark-700 flex justify-between items-center bg-dark-800/50">
+                <div>
+                    <h3 class="text-2xl font-bold flex items-center gap-3 text-white">
+                        <span class="text-3xl">✨</span> AI 크리에이티브 스튜디오
+                    </h3>
+                    <p class="text-gray-400 text-sm mt-1" id="modal-video-title">Analyze Video Title</p>
+                </div>
+                <button onclick="closeModal()"
+                    class="text-gray-400 hover:text-white bg-dark-700 hover:bg-dark-600 p-2.5 rounded-lg transition-colors">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12">
+                        </path>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Modal Content (Split View) -->
+            <div class="flex-1 flex flex-col lg:flex-row overflow-hidden">
+
+                <!-- Left Panel: Analysis & Keywords -->
+                <div class="lg:w-1/3 bg-dark-800/30 border-r border-dark-700 flex flex-col">
+                    <div class="p-6 overflow-y-auto custom-scrollbar flex-1">
+                        <h4
+                            class="text-brand-glow font-bold mb-4 flex items-center gap-2 uppercase text-sm tracking-wide">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z">
+                                </path>
+                            </svg>
+                            댓글 반응 분석 & 추천 키워드
+                        </h4>
+
+                        <!-- Step 1 Loading -->
+                        <div id="step1-loading" class="hidden py-10 text-center">
+                            <div class="spinner mx-auto mb-4 w-8 h-8 border-2"></div>
+                            <p class="text-gray-400 text-sm">댓글 수집 및 분석 중...</p>
+                        </div>
+
+                        <!-- Step 1 Content -->
+                        <div id="step1-content" class="space-y-6 hidden">
+                            <div class="bg-dark-750 p-4 rounded-lg border border-dark-600">
+                                <p id="reaction-summary" class="text-gray-300 text-sm leading-relaxed"></p>
+                            </div>
+
+                            <div>
+                                <p class="text-gray-400 text-xs mb-3 font-semibold uppercase">추천 소재 (클릭하여 대본 생성)</p>
+                                <div id="keyword-list" class="flex flex-col gap-2">
+                                    <!-- Keyword Buttons injected here -->
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Panel: Script Generation -->
+                <div class="lg:w-2/3 bg-dark-900 flex flex-col relative">
+                    <div class="p-8 overflow-y-auto custom-scrollbar flex-1 relative">
+                        <!-- Placeholder State -->
+                        <div id="script-placeholder"
+                            class="absolute inset-0 flex flex-col items-center justify-center text-gray-600 opacity-50 pointer-events-none">
+                            <svg class="w-16 h-16 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                                    d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z">
+                                </path>
+                            </svg>
+                            <p class="text-lg">왼쪽에서 키워드를 선택하면<br>AI가 대본을 작성해드립니다.</p>
+                        </div>
+
+                        <!-- Step 2 Loading -->
+                        <div id="step2-loading"
+                            class="hidden absolute inset-0 flex flex-col items-center justify-center bg-dark-900 z-10">
+                            <div class="spinner mb-4 w-10 h-10"></div>
+                            <p class="text-brand-500 font-bold animate-pulse">대본 작성 중...</p>
+                            <p class="text-gray-500 text-sm mt-2">구조를 설계하고 스크립트를 생성하고 있습니다.</p>
+                        </div>
+
+                        <!-- Script Content -->
+                        <div id="script-content" class="prose prose-invert max-w-none hidden">
+                            <!-- script markdown -->
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 🔒 SECRET API KEYS (Hidden from UI)
+        // ==========================================
+        const YOUTUBE_API_KEY = "AIzaSyAYoU97vqLPw0TTKe4F5zH9nOyAtWcS4HU";
+        // User labeled "Google AI Studio(CHUNG)" which corresponds to this key.
+        const GEMINI_API_KEY = "AIzaSyCkRREtydau7mMCAUkQPl0FlbF482KEKaQ";
+        const GEMINI_MODEL_ID = "gemini-2.5-flash";
+
+        // ==========================================
+        // ⚙️ PARSING & LOGIC Helpers
+        // ==========================================
+
+        // Parse ISO 8601 Duration (e.g., PT3M20S -> 200 seconds)
+        function parseDuration(duration) {
+            const matches = duration.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
+            if (!matches) return 0;
+            const hours = parseInt(matches[1] || 0);
+            const minutes = parseInt(matches[2] || 0);
+            const seconds = parseInt(matches[3] || 0);
+            return (hours * 3600) + (minutes * 60) + seconds;
+        }
+
+        function formatNumber(num) {
+            if (num >= 100000000) return (num / 100000000).toFixed(1) + '억';
+            if (num >= 10000) return (num / 10000).toFixed(1) + '만';
+            return num.toLocaleString();
+        }
+
+        function escapeHtml(text) {
+            if (!text) return "";
+            return text.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+        }
+
+        // ==========================================
+        // 🚀 CORE APP LOGIC
+        // ==========================================
+
+        async function handleSearch() {
+            const keyword = document.getElementById('keyword').value.trim();
+            const durationFilter = document.getElementById('duration-filter').value; // all, shorts, long
+            const threshold = parseInt(document.getElementById('threshold-filter').value);
+
+            if (!keyword) return alert("검색어를 입력해주세요.");
+
+            setLoading(true);
+            document.getElementById('result-container').innerHTML = "";
+            document.getElementById('stats-bar').classList.add('hidden');
+
+            try {
+                // 1. Search Videos
+                const searchRes = await axios.get(`https://www.googleapis.com/youtube/v3/search`, {
+                    params: {
+                        part: 'snippet',
+                        q: keyword,
+                        type: 'video',
+                        order: 'viewCount',
+                        maxResults: 15, // Fetch slightly more to account for filters
+                        key: YOUTUBE_API_KEY
+                    }
+                });
+
+                const items = searchRes.data.items;
+                if (!items || items.length === 0) {
+                    alert("검색 결과가 없습니다.");
+                    setLoading(false);
+                    return;
+                }
+
+                const videoIds = items.map(item => item.id.videoId).join(',');
+                const channelIds = [...new Set(items.map(item => item.snippet.channelId))].join(',');
+
+                // 2. Fetch Details (Stats + ContentDetails for Duration) & Channel Stats
+                const [videosRes, channelsRes] = await Promise.all([
+                    axios.get(`https://www.googleapis.com/youtube/v3/videos`, {
+                        params: { part: 'statistics,contentDetails,snippet', id: videoIds, key: YOUTUBE_API_KEY }
+                    }),
+                    axios.get(`https://www.googleapis.com/youtube/v3/channels`, {
+                        params: { part: 'statistics', id: channelIds, key: YOUTUBE_API_KEY }
+                    })
+                ]);
+
+                // Map Channel Subs
+                const channelMap = {};
+                channelsRes.data.items.forEach(ch => {
+                    channelMap[ch.id] = ch.statistics;
+                });
+
+                // 3. Process & Filter Data
+                let processedData = videosRes.data.items.map(video => {
+                    const viewCount = parseInt(video.statistics.viewCount) || 0;
+                    const channelId = video.snippet.channelId;
+                    const subscriberCount = channelMap[channelId].hiddenSubscriberCount ? null : parseInt(channelMap[channelId].subscriberCount);
+
+                    // Duration Check
+                    const durationSec = parseDuration(video.contentDetails.duration);
+                    const isShorts = durationSec < 180; // 3 minutes = 180s
+
+                    // Apply Duration Filter
+                    if (durationFilter === 'shorts' && !isShorts) return null;
+                    if (durationFilter === 'long' && isShorts) return null;
+
+                    // Calculate Ratio
+                    let ratio = 0;
+                    if (subscriberCount && subscriberCount > 0) {
+                        ratio = (viewCount / subscriberCount) * 100;
+                    }
+
+                    return {
+                        id: video.id,
+                        title: video.snippet.title,
+                        thumbnail: video.snippet.thumbnails.medium.url, // or high
+                        channelTitle: video.snippet.channelTitle,
+                        publishedAt: video.snippet.publishedAt.substring(0, 10),
+                        viewCount,
+                        subscriberCount,
+                        ratio,
+                        durationSec,
+                        isShorts
+                    };
+                }).filter(item => item !== null);
+
+                // 4. Threshold Filter & Sort
+                processedData = processedData.filter(item => item.ratio >= threshold);
+                processedData.sort((a, b) => b.ratio - a.ratio);
+
+                // Check empty after filter
+                if (processedData.length === 0) {
+                    alert(`조건에 맞는 영상이 없습니다.\n(설정: ${durationFilter}, 최소 ${threshold}%)`);
+                    setLoading(false);
+                    return;
+                }
+
+                // 5. Update Stats
+                const avg = processedData.reduce((acc, curr) => acc + curr.ratio, 0) / processedData.length;
+                document.getElementById('result-count').innerText = processedData.length;
+                document.getElementById('avg-performance').innerText = avg.toFixed(1) + '%';
+                document.getElementById('stats-bar').classList.remove('hidden');
+
+                // 6. Render
+                renderResults(processedData);
+
+            } catch (error) {
+                console.error(error);
+                alert("검색 중 오류 발생: " + (error.message || "Unknown error"));
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        function renderResults(videos) {
+            const container = document.getElementById('result-container');
+
+            videos.forEach((video, index) => {
+                const isShorts = video.isShorts;
+                const badgeColor = video.ratio >= 500 ? 'bg-purple-600' : (video.ratio >= 300 ? 'bg-red-600' : 'bg-blue-600');
+                const badgeText = video.ratio >= 500 ? '👑 전설' : (video.ratio >= 300 ? '🔥 떡상' : '✨ 우수');
+
+                const card = document.createElement('div');
+                card.className = "bg-dark-900 rounded-2xl overflow-hidden border border-dark-700 hover:border-brand-500/50 transition-all hover:shadow-2xl hover:shadow-brand-900/20 group relative flex flex-col";
+                card.innerHTML = `
+                    <div class="relative w-full aspect-video overflow-hidden">
+                        <img src="${video.thumbnail}" alt="thumbnail" class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110">
+                        <div class="absolute top-3 left-3 flex gap-2">
+                             <span class="${badgeColor} text-white text-[10px] font-bold px-2 py-1 rounded shadow-lg animate-pulse">${badgeText}</span>
+                             ${isShorts ? '<span class="bg-black/70 text-white text-[10px] font-bold px-2 py-1 rounded border border-white/20">🩳 Shorts</span>' : ''}
+                        </div>
+                        <div class="absolute bottom-2 right-2 bg-black/80 text-white text-xs px-2 py-1 rounded font-mono">
+                           ${new Date(video.durationSec * 1000).toISOString().substr(14, 5)}
+                        </div>
+                    </div>
+                    
+                    <div class="p-6 flex flex-col flex-1">
+                        <h3 class="text-lg font-bold text-white mb-2 leading-snug line-clamp-2 group-hover:text-brand-400 transition-colors cursor-pointer" onclick="window.open('https://youtu.be/${video.id}', '_blank')">
+                            ${video.title}
+                        </h3>
+                        <div class="flex items-center gap-2 mb-4">
+                            <span class="text-sm text-gray-400 font-medium">${video.channelTitle}</span>
+                            <span class="text-xs text-dark-600">•</span>
+                            <span class="text-xs text-gray-500">${video.publishedAt}</span>
+                        </div>
+                        
+                        <div class="bg-dark-800 rounded-xl p-4 grid grid-cols-2 gap-y-2 gap-x-4 mb-5 border border-dark-700">
+                            <div class="flex flex-col">
+                                <span class="text-[10px] uppercase text-gray-500 font-bold tracking-wider">조회수</span>
+                                <span class="text-gray-200 font-semibold">${formatNumber(video.viewCount)}</span>
+                            </div>
+                             <div class="flex flex-col">
+                                <span class="text-[10px] uppercase text-gray-500 font-bold tracking-wider">구독자</span>
+                                <span class="text-gray-200 font-semibold">${video.subscriberCount ? formatNumber(video.subscriberCount) : '비공개'}</span>
+                            </div>
+                            <div class="col-span-2 pt-2 mt-1 border-t border-dark-700 flex justify-between items-center">
+                                <span class="text-xs text-gray-400">구독자 대비 성과</span>
+                                <span class="text-xl font-bold text-brand-glow">${video.ratio.toFixed(1)}%</span>
+                            </div>
+                        </div>
+
+                        <button onclick="openAnalysisModal('${video.id}', '${escapeHtml(video.title)}')" 
+                            class="mt-auto w-full bg-dark-700 hover:bg-dark-600 text-white font-medium py-3 rounded-xl transition-all flex items-center justify-center gap-2 border border-dark-600 hover:border-dark-500 group-hover:bg-brand-600 group-hover:border-transparent group-hover:shadow-lg group-hover:shadow-brand-500/20">
+                            <svg class="w-5 h-5 text-gray-400 group-hover:text-white transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"></path></svg>
+                            <span class="group-hover:text-white transition-colors">AI 소재 분석</span>
+                        </button>
+                    </div>
+                `;
+
+                // Animation delay
+                card.style.opacity = '0';
+                card.style.transform = 'translateY(20px)';
+                container.appendChild(card);
+                setTimeout(() => {
+                    card.style.transition = 'all 0.5s ease';
+                    card.style.opacity = '1';
+                    card.style.transform = 'translateY(0)';
+                }, index * 100);
+            });
+        }
+
+        // ==========================================
+        // 🧠 AI Workflow
+        // ==========================================
+
+        // Step 1: Analyze & Get Keywords
+        async function openAnalysisModal(videoId, title) {
+            const modal = document.getElementById('ai-modal');
+            const titleEl = document.getElementById('modal-video-title');
+
+            titleEl.innerText = title;
+            modal.classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
+
+            // Reset UI
+            document.getElementById('step1-content').classList.add('hidden');
+            document.getElementById('step1-loading').classList.remove('hidden');
+            document.getElementById('script-content').innerHTML = "";
+            document.getElementById('script-content').classList.add('hidden');
+            document.getElementById('script-placeholder').classList.remove('hidden');
+            document.getElementById('keyword-list').innerHTML = "";
+
+            try {
+                // Fetch Comments
+                const commentRes = await axios.get(`https://www.googleapis.com/youtube/v3/commentThreads`, {
+                    params: {
+                        part: 'snippet',
+                        videoId: videoId,
+                        order: 'relevance',
+                        maxResults: 60,
+                        textFormat: 'plainText',
+                        key: YOUTUBE_API_KEY
+                    }
+                });
+
+                const comments = commentRes.data.items.map(item => item.snippet.topLevelComment.snippet.textDisplay).join("\n");
+
+                if (!comments) throw new Error("분석할 댓글이 없습니다.");
+
+                // Call Gemini (Step 1)
+                // Use JSON mode trigger in prompt
+                const prompt = `
+                    System: You are an expert YouTube Strategy Consultant.
+                    Task: Analyze the comments for the video "${title}".
+                    1. Summarize the viewer reactions (positive/negative/questions) in Korean.
+                    2. Extract 5 high-potential video topics/keywords that viewers want to see next.
+                    
+                    Output must be valid JSON format only:
+                    {
+                        "reaction_summary": "Summary text here...",
+                        "keywords": ["Topic 1", "Topic 2", "Topic 3", "Topic 4", "Topic 5"]
+                    }
+
+                    Comments:
+                    ${comments.substring(0, 10000)}
+                `;
+
+                const aiRes = await axios.post(
+                    `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL_ID}:generateContent?key=${GEMINI_API_KEY}`,
+                    {
+                        contents: [{ parts: [{ text: prompt }] }],
+                        generationConfig: { responseMimeType: "application/json" }
+                    }
+                );
+
+                const resultText = aiRes.data.candidates[0].content.parts[0].text;
+                const result = JSON.parse(resultText);
+
+                // Render Step 1
+                document.getElementById('reaction-summary').innerText = result.reaction_summary;
+
+                const keyContainer = document.getElementById('keyword-list');
+                result.keywords.forEach(key => {
+                    const btn = document.createElement('button');
+                    btn.className = "w-full text-left px-4 py-3 bg-dark-700 hover:bg-brand-600 text-gray-200 hover:text-white rounded-lg transition-all text-sm font-medium border border-dark-600 hover:border-brand-500 shadow-sm flex justify-between items-center group";
+                    btn.innerHTML = `<span>${key}</span> <svg class="w-4 h-4 opacity-0 group-hover:opacity-100 transition-opacity" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>`;
+                    btn.onclick = () => generateScript(key);
+                    keyContainer.appendChild(btn);
+                });
+
+                document.getElementById('step1-loading').classList.add('hidden');
+                document.getElementById('step1-content').classList.remove('hidden');
+
+            } catch (error) {
+                console.error(error);
+                alert("분석 실패/댓글 없음: " + error.message);
+                closeModal();
+            }
+        }
+
+        // Step 2: Generate Script
+        async function generateScript(keyword) {
+            // UI Update
+            const placeholder = document.getElementById('script-placeholder');
+            const loading = document.getElementById('step2-loading');
+            const content = document.getElementById('script-content');
+
+            placeholder.classList.add('hidden');
+            content.classList.add('hidden');
+            loading.classList.remove('hidden');
+
+            try {
+                const prompt = `
+                    Role: Expert YouTube Script Writer.
+                    Task: Write a highly engaging video script for the topic: "${keyword}".
+                    Language: Korean.
+                    Format: Markdown.
+                    Structure:
+                    1. **Hook** (0-15s): Grab attention immediately.
+                    2. **Intro**: What will be covered.
+                    3. **Body**: 3 Key Points.
+                    4. **Call to Action**: Subscribe/Like.
+                    
+                    Keep it punchy, casual, and viral-optimized.
+                `;
+
+                const aiRes = await axios.post(
+                    `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL_ID}:generateContent?key=${GEMINI_API_KEY}`,
+                    {
+                        contents: [{ parts: [{ text: prompt }] }]
+                    }
+                );
+
+                const scriptMd = aiRes.data.candidates[0].content.parts[0].text;
+
+                loading.classList.add('hidden');
+                content.innerHTML = marked.parse(scriptMd);
+                content.classList.remove('hidden');
+
+            } catch (error) {
+                console.error(error);
+                loading.classList.add('hidden');
+                content.innerHTML = `<p class="text-red-500">대본 생성 실패: ${error.message}</p>`;
+                content.classList.remove('hidden');
+            }
+        }
+
+        function closeModal() {
+            document.getElementById('ai-modal').classList.add('hidden');
+            document.body.style.overflow = '';
+        }
+
+        // Helper
+        function setLoading(isLoading) {
+            const el = document.getElementById('loading');
+            const ex = document.getElementById('result-container');
+            if (isLoading) {
+                el.classList.remove('hidden');
+                ex.classList.add('hidden');
+            } else {
+                el.classList.add('hidden');
+                ex.classList.remove('hidden');
+            }
+        }
+    </script>
+</body>
+
+</html>
